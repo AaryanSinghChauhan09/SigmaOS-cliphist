@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# sigmaos-cliphist — clipboard history for SigmaOS.
+# Wraps cliphist(1): list, search, copy-back entries.
+# Works with wl-clipboard (Wayland) or X11 clipboards.
+# Inspired by cliphist(1), CopyQ, and GNOME Clipboard Indicator.
+#
+# Commands:
+#   sigmaos-cliphist list [N]      List last N entries (default 20)
+#   sigmaos-cliphist search QUERY  Filter history by substring
+#   sigmaos-cliphist copy INDEX    Copy entry INDEX back to clipboard
+#   sigmaos-cliphist clear         Clear history
+#   -h, --help                     Show this help
+#
+# Requires: cliphist + a clipboard backend (wl-copy or xclip).
+# Exit code: 0 ok, 1 usage, 2 cliphist missing.
+
+set -u
+PROG="sigmaos-cliphist"
+CLIP="${SIGMAOS_CLIPHIST:-cliphist}"
+WL_COPY="${SIGMAOS_WL_COPY:-wl-copy}"
+XCLIP="${SIGMAOS_XCLIP:-xclip}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  list [N]           Last N entries (default 20)
+  search QUERY       Entries matching QUERY
+  copy INDEX         Copy entry INDEX back to clipboard
+  clear              Clear history
+  -h, --help         Show this help
+EOF
+}
+
+have_cliphist() {
+    command -v "$CLIP" >/dev/null 2>&1 || {
+        echo "$PROG: cliphist not installed (AUR: cliphist / extra)" >&2; return 2; }
+}
+
+copy_back() {
+    local text="$1"
+    if command -v "$WL_COPY" >/dev/null 2>&1; then
+        printf '%s' "$text" | "$WL_COPY"
+    elif command -v "$XCLIP" >/dev/null 2>&1; then
+        printf '%s' "$text" | "$XCLIP" -selection clipboard
+    else
+        echo "$PROG: no clipboard backend (wl-copy/xclip)" >&2; return 2
+    fi
+}
+
+cmd_list() {
+    have_cliphist || return 2
+    local n="${1:-20}"
+    "$CLIP" list 2>/dev/null | head -"$n" | cat -n
+}
+
+cmd_search() {
+    have_cliphist || return 2
+    local q="${1:-}"
+    [[ -n "$q" ]] || { echo "Usage: $PROG search QUERY" >&2; return 1; }
+    "$CLIP" list 2>/dev/null | grep -in "$q" | head -20 | cat -n
+}
+
+cmd_copy() {
+    have_cliphist || return 2
+    local idx="${1:-}"
+    [[ -n "$idx" ]] || { echo "Usage: $PROG copy INDEX" >&2; return 1; }
+    local text
+    text=$("$CLIP" list 2>/dev/null | sed -n "${idx}p" | cut -f2-)
+    [[ -n "$text" ]] || { echo "$PROG: no entry at index $idx" >&2; return 1; }
+    copy_back "$text" && echo "copied entry $idx"
+}
+
+cmd_clear() { have_cliphist || return 2; "$CLIP" wipe && echo "history cleared"; }
+
+case "${1:-list}" in
+    list)    shift; cmd_list "$@" ;;
+    search)  shift; cmd_search "$@" ;;
+    copy)    shift; cmd_copy "$@" ;;
+    clear)   cmd_clear ;;
+    -h|--help|help) usage; exit 0 ;;
+    "")      cmd_list ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
