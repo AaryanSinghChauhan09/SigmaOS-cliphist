@@ -1,6 +1,6 @@
 ---
 name: sigmaos-cliphist-maintenance
-description: Maintain SigmaOS-cliphist (sigmaos): Clipboard history — cliphist list/search/copy-back.
+description: "Maintain SigmaOS-cliphist (sigmaos): Clipboard history — cliphist list/search/copy-back."
 ---
 
 # SigmaOS-cliphist Maintenance & Parity Skill
