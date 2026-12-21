@@ -1,12 +1,11 @@
 # Changelog
 
-All notable changes to `SigmaOS-cliphist` are documented in this file.
-
-The format is based on Keep a Changelog, and this project adheres to
-Semantic Versioning for its component contract.
-
-## [Unreleased]
+## Unreleased
 
 ### Added
 
-- Initial SigmaOS component implementation: Clipboard history — cliphist list/search/copy-back.
+- initial cliphist component (2026-12-06, `e8c8bc2`)
+
+### Changed
+
+- tools-sigmaos.sh: replace stub with working interconnect tool (2026-12-08, `2fdf85b`)
