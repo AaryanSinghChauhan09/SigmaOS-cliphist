@@ -3,7 +3,7 @@ name = "sigmaos-cliphist"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Clipboard history â cliphist list/search/copy-back."
+description = "Clipboard history — cliphist list/search/copy-back."
 [[bin]]
 name = "sigmaos-cliphist"
 path = "src/main.rs"
