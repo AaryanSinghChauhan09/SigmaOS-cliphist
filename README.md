@@ -2,33 +2,32 @@
 
 - **Description:** Clipboard history — cliphist list/search/copy-back.
 - **Kind:** system_tool
-- **Language:** Shell · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-cliphist`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-cliphist`
 - **Tests:** `tests/` present
 - **Provides:** `desktop`
 
 ## CLI
 
 ```
-sigmaos-cliphist list [N]      List last N entries (default 20)
-  sigmaos-cliphist search QUERY  Filter history by substring
-  sigmaos-cliphist copy INDEX    Copy entry INDEX back to clipboard
-  sigmaos-cliphist clear         Clear history
-  -h, --help                     Show this help
+sigmaos-cliphist current        Dump current clipboard text
+  sigmaos-cliphist targets        List clipboard MIME targets
+  sigmaos-cliphist save FILE      Save clipboard text to FILE
+  sigmaos-cliphist list [N]       List last N history entries
+  sigmaos-cliphist search QUERY   Filter history by substring
+  sigmaos-cliphist get N          Print entry N raw
+  sigmaos-cliphist copy N         Copy entry N back to clipboard
+  sigmaos-cliphist clear          Clear history
+  -h, --help                      Show this help
 
-Requires: cliphist + a clipboard backend (wl-copy or xclip).
-Exit code: 0 ok, 1 usage, 2 cliphist missing.
+Exit code: 0 ok, 1 usage, 2 backend/cliphist missing.
 ```
 
 ## Test evidence
 
-bash -n clean; live-verified current/targets/save via xclip + history commands via cliphist stub
+bash -n clean; live-verified xclip clipboard + cliphist-stub history commands
 
 ## Quick start
-
-```sh
-(no build recipe — see AGENTS.md)
-```
 
 ```sh
 ./sigmaos-cliphist --help
@@ -42,7 +41,8 @@ bash -n clean; live-verified current/targets/save via xclip + history commands v
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-cliphist
+./sigmaos-cliphist
 ```
 
 ## Agent notes
