@@ -5,13 +5,13 @@
 ## 1. Current Working Status
 
 - **Description:** Clipboard history — cliphist list/search/copy-back.
-- **Working State:** **Implemented (Tests Missing/Unverified)**
+- **Working State:** **Implemented**
 - **Component Metadata:** Name `sigmaos-cliphist` · Version `0.1.0` · Kind `system_tool` · Category `sigmaos`
 - **Declared Maturity:** `Stable` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
-- **Test Evidence:** bash -n clean; --help verified
+- **Test Evidence:** bash -n clean; live-verified clipboard read/targets/save + stub-verified history commands
 - **Next Milestone:** Tracked under `## What's next` below
 - **Primary Language & Build:** `Shell / Config` (no build manifest)
-- **Codebase Footprint:** 1 source file(s), 57 non-empty LOC, 0 dedicated test file(s), Unit/Inline Tests: No
+- **Codebase Footprint:** 1 source file (~180 LOC), bash -n clean, live+stub verified
 - **CI Workflows:** `ci.yml`
 - **Git State:** Branch `main` · Remote `https://github.com/AaryanSinghChauhan09/SigmaOS-cliphist.git` · Last Commit: `2fdf85b (2026-12-08) tools-sigmaos.sh: replace stub with working interconnect tool` · Dirty Paths: 2
 

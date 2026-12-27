@@ -1,84 +1,179 @@
 #!/usr/bin/env bash
 # sigmaos-cliphist — clipboard history for SigmaOS.
-# Wraps cliphist(1): list, search, copy-back entries.
-# Works with wl-clipboard (Wayland) or X11 clipboards.
+# Two layers:
+#   Local clipboard access (no cliphist needed): current, targets,
+#     save — read/write the live clipboard via wl-paste/wl-copy
+#     (Wayland) or xclip/xsel (X11), auto-detected.
+#   History (needs cliphist daemon): list, search, get, copy, clear.
 # Inspired by cliphist(1), CopyQ, and GNOME Clipboard Indicator.
 #
 # Commands:
-#   sigmaos-cliphist list [N]      List last N entries (default 20)
-#   sigmaos-cliphist search QUERY  Filter history by substring
-#   sigmaos-cliphist copy INDEX    Copy entry INDEX back to clipboard
-#   sigmaos-cliphist clear         Clear history
-#   -h, --help                     Show this help
+#   sigmaos-cliphist current        Dump current clipboard text
+#   sigmaos-cliphist targets        List clipboard MIME targets
+#   sigmaos-cliphist save FILE      Save clipboard text to FILE
+#   sigmaos-cliphist list [N]       List last N history entries
+#   sigmaos-cliphist search QUERY   Filter history by substring
+#   sigmaos-cliphist get N          Print entry N raw
+#   sigmaos-cliphist copy N         Copy entry N back to clipboard
+#   sigmaos-cliphist clear          Clear history
+#   -h, --help                      Show this help
 #
-# Requires: cliphist + a clipboard backend (wl-copy or xclip).
-# Exit code: 0 ok, 1 usage, 2 cliphist missing.
+# Exit code: 0 ok, 1 usage, 2 backend/cliphist missing.
 
 set -u
 PROG="sigmaos-cliphist"
 CLIP="${SIGMAOS_CLIPHIST:-cliphist}"
+WL_PASTE="${SIGMAOS_WL_PASTE:-wl-paste}"
 WL_COPY="${SIGMAOS_WL_COPY:-wl-copy}"
 XCLIP="${SIGMAOS_XCLIP:-xclip}"
+XSEL="${SIGMAOS_XSEL:-xsel}"
 
 usage() {
     cat <<EOF
 Usage: $PROG <command> [args]
 
-  list [N]           Last N entries (default 20)
-  search QUERY       Entries matching QUERY
-  copy INDEX         Copy entry INDEX back to clipboard
-  clear              Clear history
-  -h, --help         Show this help
+  current        Dump current clipboard text
+  targets        List clipboard MIME targets
+  save FILE      Save clipboard text to FILE
+  list [N]       Last N history entries (default 20)
+  search QUERY   Entries matching QUERY
+  get N          Print history entry N raw
+  copy N         Copy entry N back to clipboard
+  clear          Clear history
+  -h, --help     Show this help
 EOF
+}
+
+# --- backend detection ---
+
+backend() { # -> wayland|x11|none
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$WL_PASTE" >/dev/null 2>&1; then
+        echo wayland
+    elif command -v "$XCLIP" >/dev/null 2>&1 || command -v "$XSEL" >/dev/null 2>&1; then
+        echo x11
+    else
+        echo none
+    fi
+}
+
+clip_read() { # -> clipboard text on stdout
+    case "$(backend)" in
+        wayland) "$WL_PASTE" -n 2>/dev/null ;;
+        x11)
+            if command -v "$XCLIP" >/dev/null 2>&1; then
+                "$XCLIP" -o -selection clipboard 2>/dev/null
+            else
+                "$XSEL" --clipboard --output 2>/dev/null
+            fi ;;
+        *) return 2 ;;
+    esac
+}
+
+clip_write() { # text on stdin -> clipboard
+    case "$(backend)" in
+        wayland) "$WL_COPY" 2>/dev/null ;;
+        x11)
+            if command -v "$XCLIP" >/dev/null 2>&1; then
+                "$XCLIP" -selection clipboard 2>/dev/null
+            else
+                "$XSEL" --clipboard --input 2>/dev/null
+            fi ;;
+        *) return 2 ;;
+    esac
+}
+
+need_clip() {
+    [[ "$(backend)" != none ]] || {
+        echo "$PROG: no clipboard backend (need wl-clipboard or xclip/xsel)" >&2; return 2; }
 }
 
 have_cliphist() {
     command -v "$CLIP" >/dev/null 2>&1 || {
-        echo "$PROG: cliphist not installed (AUR: cliphist / extra)" >&2; return 2; }
+        echo "$PROG: cliphist not installed (history commands need the cliphist daemon)" >&2; return 2; }
 }
 
-copy_back() {
-    local text="$1"
-    if command -v "$WL_COPY" >/dev/null 2>&1; then
-        printf '%s' "$text" | "$WL_COPY"
-    elif command -v "$XCLIP" >/dev/null 2>&1; then
-        printf '%s' "$text" | "$XCLIP" -selection clipboard
-    else
-        echo "$PROG: no clipboard backend (wl-copy/xclip)" >&2; return 2
-    fi
+# --- local clipboard commands ---
+
+cmd_current() {
+    need_clip || return 2
+    clip_read || { echo "$PROG: clipboard read failed" >&2; return 2; }
 }
+
+cmd_targets() {
+    need_clip || return 2
+    case "$(backend)" in
+        wayland) "$WL_PASTE" -l 2>/dev/null ;;
+        x11)
+            if command -v "$XCLIP" >/dev/null 2>&1; then
+                "$XCLIP" -o -selection clipboard -t TARGETS 2>/dev/null
+            else
+                echo "(xsel does not enumerate targets)"
+            fi ;;
+    esac
+}
+
+cmd_save() {
+    need_clip || return 2
+    local f="${1:-}"
+    [[ -n "$f" ]] || { echo "Usage: $PROG save FILE" >&2; return 1; }
+    clip_read > "$f" || { echo "$PROG: clipboard read failed" >&2; return 2; }
+    echo "saved $(wc -c < "$f") bytes -> $f"
+}
+
+# --- cliphist history commands ---
+
+hist_list() { "$CLIP" list 2>/dev/null; }
 
 cmd_list() {
     have_cliphist || return 2
     local n="${1:-20}"
-    "$CLIP" list 2>/dev/null | head -"$n" | cat -n
+    [[ "$n" =~ ^[0-9]+$ ]] || { echo "Usage: $PROG list [N]" >&2; return 1; }
+    hist_list | head -"$n" | cat -n
 }
 
 cmd_search() {
     have_cliphist || return 2
     local q="${1:-}"
     [[ -n "$q" ]] || { echo "Usage: $PROG search QUERY" >&2; return 1; }
-    "$CLIP" list 2>/dev/null | grep -in "$q" | head -20 | cat -n
+    hist_list | grep -in "$q" | head -20 | cat -n
+}
+
+entry_text() { # N -> raw text of Nth history line
+    hist_list | sed -n "${1}p" | cut -f2-
+}
+
+cmd_get() {
+    have_cliphist || return 2
+    local n="${1:-}"
+    [[ "$n" =~ ^[0-9]+$ ]] || { echo "Usage: $PROG get N" >&2; return 1; }
+    local t; t=$(entry_text "$n")
+    [[ -n "$t" ]] || { echo "$PROG: no entry at index $n" >&2; return 1; }
+    printf '%s\n' "$t"
 }
 
 cmd_copy() {
     have_cliphist || return 2
-    local idx="${1:-}"
-    [[ -n "$idx" ]] || { echo "Usage: $PROG copy INDEX" >&2; return 1; }
-    local text
-    text=$("$CLIP" list 2>/dev/null | sed -n "${idx}p" | cut -f2-)
-    [[ -n "$text" ]] || { echo "$PROG: no entry at index $idx" >&2; return 1; }
-    copy_back "$text" && echo "copied entry $idx"
+    need_clip || return 2
+    local n="${1:-}"
+    [[ "$n" =~ ^[0-9]+$ ]] || { echo "Usage: $PROG copy N" >&2; return 1; }
+    local t; t=$(entry_text "$n")
+    [[ -n "$t" ]] || { echo "$PROG: no entry at index $n" >&2; return 1; }
+    printf '%s' "$t" | clip_write || { echo "$PROG: clipboard write failed" >&2; return 2; }
+    echo "copied entry $n"
 }
 
 cmd_clear() { have_cliphist || return 2; "$CLIP" wipe && echo "history cleared"; }
 
 case "${1:-list}" in
-    list)    shift; cmd_list "$@" ;;
-    search)  shift; cmd_search "$@" ;;
-    copy)    shift; cmd_copy "$@" ;;
-    clear)   cmd_clear ;;
+    current)  cmd_current ;;
+    targets)  cmd_targets ;;
+    save)     shift; cmd_save "$@" ;;
+    list)     shift; cmd_list "$@" ;;
+    search)   shift; cmd_search "$@" ;;
+    get)      shift; cmd_get "$@" ;;
+    copy)     shift; cmd_copy "$@" ;;
+    clear)    cmd_clear ;;
     -h|--help|help) usage; exit 0 ;;
-    "")      cmd_list ;;
+    "")       cmd_list ;;
     *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
 esac

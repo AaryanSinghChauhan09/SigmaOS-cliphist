@@ -2,7 +2,7 @@
 
 - **Description:** Clipboard history — cliphist list/search/copy-back.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
+- **Language:** Shell · **Maturity:** Stable
 - **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-cliphist`
 - **Tests:** `tests/` present
 - **Provides:** `desktop`
@@ -22,7 +22,7 @@ Exit code: 0 ok, 1 usage, 2 cliphist missing.
 
 ## Test evidence
 
-bash -n clean; --help verified
+bash -n clean; live-verified current/targets/save via xclip + history commands via cliphist stub
 
 ## Quick start
 
