@@ -2,6 +2,7 @@
 
 - [Home](Home.md)
 - [cliphist_Wiki](cliphist_Wiki.md) — SigmaOS-cliphist Component Wiki
+- [Development-Plan](Development-Plan.md) — SigmaOS-cliphist — Development Plan
 
 ## Fleet
 
